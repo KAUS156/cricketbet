@@ -26,19 +26,14 @@ const icon = (name) => {
     phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
     shield: '<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',
     arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
-<<<<<<< HEAD
     logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     calendar: '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>'
-=======
-    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>'
->>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
   };
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || ""}</svg>`;
 };
 
 function escapeHTML(value) {
-<<<<<<< HEAD
   return String(value).replace(/[&<>"']/g, (char) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[char]
   );
@@ -53,16 +48,11 @@ function sceneHTML() {
     <div class="shoot"></div>
     <div class="nebula nebula-1"></div>
     <div class="nebula nebula-2"></div>`;
-=======
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
-  })[char]);
->>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
 }
 
-function shell(content) {
+function shell(content, opts = {}) {
+  const { hideAdventure = false } = opts;
   app.innerHTML = `
-<<<<<<< HEAD
     <div class="scene">
       ${sceneHTML()}
       <div class="overlay">
@@ -185,83 +175,6 @@ function showOtp(message = "") {
         </div>
       </section>
     </div>`);
-=======
-    <main class="page">
-      <header class="topbar">
-        <a class="brand" href="#" aria-label="Cricket 11 home">
-          <span class="brand-mark">${icon("cricket")}</span>
-          <span>CRICKET<span class="brand-11">11</span></span>
-        </a>
-        <span class="top-note"><i></i> CRICKET, CONNECTED</span>
-      </header>
-      ${content}
-      <footer>© ${new Date().getFullYear()} Cricket 11 <span>•</span> Made for cricket fans</footer>
-    </main>`;
-}
-
-function showLogin(message = "", value = phoneNumber) {
-  shell(`
-    <section class="auth-layout">
-      <div class="intro">
-        <div class="eyebrow"><span></span> THE GAME STARTS HERE</div>
-        <h1>Every match.<br/><em>One destination.</em></h1>
-        <p class="intro-copy">Stay connected to the game you love. Sign in to your Cricket 11 account with your mobile number.</p>
-        <div class="feature-row">
-          <span class="feature-icon">${icon("shield")}</span>
-          <div><b>Secure sign-in</b><small>Verified with Firebase phone authentication</small></div>
-        </div>
-        <div class="stadium-art" aria-hidden="true">
-          <div class="stadium-glow"></div><div class="pitch"></div>
-          <div class="stumps"><i></i><i></i><i></i></div>
-          <div class="ball"></div>
-          <div class="stadium-caption">PASSION. PLAY. CRICKET.</div>
-        </div>
-      </div>
-      <section class="auth-card">
-        <div class="card-kicker">WELCOME TO CRICKET 11</div>
-        <h2>Sign in</h2>
-        <p class="card-sub">Enter your mobile number to receive a one-time password.</p>
-        <form id="phone-form">
-          <label for="phone">Mobile number</label>
-          <div class="phone-field">
-            <span class="country">🇮🇳 +91</span><span class="field-divider"></span>
-            <input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" value="${escapeHTML(value)}" placeholder="Enter 10-digit number" required />
-          </div>
-          <div id="recaptcha-container"></div>
-          <button class="primary-btn" type="submit" ${busy ? "disabled" : ""}>${busy ? "Sending OTP…" : "Continue"} ${icon("arrow")}</button>
-        </form>
-        <div class="message" role="status">${escapeHTML(message)}</div>
-        <div class="secure-note">${icon("shield")} Your number is used only for account verification.</div>
-        <p class="terms">By continuing, you agree to our <a href="#" data-static="terms">Terms</a> and <a href="#" data-static="privacy">Privacy Policy</a>.</p>
-      </section>
-    </section>`);
-
-  document.querySelector("#phone-form").addEventListener("submit", sendOtp);
-  document.querySelectorAll("[data-static]").forEach(a => a.addEventListener("click", e => {
-    e.preventDefault();
-    showMessage("Please add your published " + a.dataset.static + " URL before launch.");
-  }));
-}
-
-function showOtp(message = "") {
-  shell(`
-    <section class="auth-layout single">
-      <div class="auth-card otp-card">
-        <button class="back-btn" id="back">← Change number</button>
-        <div class="otp-symbol">${icon("shield")}</div>
-        <div class="card-kicker">PHONE VERIFICATION</div>
-        <h2>Enter the code</h2>
-        <p class="card-sub">We sent a 6-digit verification code to <strong>+91 ${escapeHTML(phoneNumber)}</strong>.</p>
-        <form id="otp-form">
-          <label for="otp">One-time password</label>
-          <input class="otp-input" id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required />
-          <button class="primary-btn" type="submit" ${busy ? "disabled" : ""}>${busy ? "Verifying…" : "Verify & sign in"} ${icon("arrow")}</button>
-        </form>
-        <div class="message" role="status">${escapeHTML(message)}</div>
-        <div class="resend-row">Didn't receive a code? <button id="resend" ${secondsLeft > 0 || busy ? "disabled" : ""}>${secondsLeft > 0 ? `Resend in ${secondsLeft}s` : "Resend OTP"}</button></div>
-      </div>
-    </section>`);
->>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
 
   document.querySelector("#back").addEventListener("click", () => {
     stopTimer();
@@ -270,7 +183,6 @@ function showOtp(message = "") {
   });
   document.querySelector("#otp-form").addEventListener("submit", verifyOtp);
   document.querySelector("#resend").addEventListener("click", sendOtp);
-<<<<<<< HEAD
 
   const otpInput = document.querySelector("#otp");
   if (otpInput) {
@@ -287,13 +199,6 @@ function showMessage(message) {
     node.textContent = message;
     node.classList.toggle("err", /invalid|error|fail|wrong|incorrect|exceed|not |unauthorized|quota/i.test(message));
   }
-=======
-}
-
-function showMessage(message) {
-  const node = document.querySelector(".message");
-  if (node) node.textContent = message;
->>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
 }
 
 function startTimer() {
@@ -422,7 +327,6 @@ function friendlyError(error) {
 function showHome(user) {
   stopTimer();
   const number = user.phoneNumber || `+91${phoneNumber}`;
-<<<<<<< HEAD
   const displayNum = number.replace("+91", "+91 ");
   const memberSince = new Date().toLocaleDateString("en-IN", {
     month: "short",
@@ -479,23 +383,6 @@ function showHome(user) {
         ${icon("logout")} Sign out
       </button>
     </div>`);
-=======
-
-  shell(`
-    <section class="home-card">
-      <div class="home-kicker">YOU'RE IN THE GAME</div>
-      <div class="home-logo">${icon("cricket")}</div>
-      <h1>Welcome to <em>Cricket 11.</em></h1>
-      <p>Your mobile number has been verified successfully.</p>
-      <div class="profile-line">
-        <span class="avatar">C11</span>
-        <div><b>Cricket 11 Member</b><small>${escapeHTML(number)}</small></div>
-        <span class="verified">VERIFIED ✓</span>
-      </div>
-      <div class="coming-soon"><span class="pulse"></span> YOUR CRICKET EXPERIENCE STARTS HERE</div>
-      <button class="secondary-btn" id="logout">${icon("logout")} Sign out</button>
-    </section>`);
->>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
 
   document.querySelector("#logout").addEventListener("click", async () => {
     try {
@@ -507,41 +394,22 @@ function showHome(user) {
   });
 }
 
-<<<<<<< HEAD
 if (isNative) {
   FirebaseAuthentication.addListener("authStateChange", (event) => {
-=======
-// Web and Android keep their own Firebase authentication state listeners.
-if (isNative) {
-  FirebaseAuthentication.addListener("authStateChange", event => {
->>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
     if (event.user) showHome(event.user);
     else showLogin();
   });
 
   FirebaseAuthentication.getCurrentUser()
-<<<<<<< HEAD
     .then(({ user }) => (user ? showHome(user) : showLogin()))
     .catch((error) => {
-=======
-    .then(({ user }) => user ? showHome(user) : showLogin())
-    .catch(error => {
->>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
       console.error("Native auth state error:", error);
       showLogin();
     });
 } else {
-<<<<<<< HEAD
   onAuthStateChanged(auth, (user) => (user ? showHome(user) : showLogin()));
-=======
-  onAuthStateChanged(auth, user => user ? showHome(user) : showLogin());
->>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
 }
 
 if (!firebaseConfigured) {
   console.warn("Cricket 11: Firebase configuration is missing.");
-<<<<<<< HEAD
 }
-=======
-}
->>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
