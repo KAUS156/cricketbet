@@ -12,14 +12,25 @@
     "android:open": "npx cap open android"
   },
   "dependencies": {
+<<<<<<< HEAD
     "@capacitor/android": "^7.4.3",
     "@capacitor/core": "^7.4.3",
     "@capacitor-firebase/authentication": "^7.4.3",
     "firebase": "^12.6.0",
+=======
+    "@capacitor-firebase/authentication": "^7.4.3",
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "firebase": "^11.10.0",
+>>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
     "lucide": "^0.468.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
     "vite": "^6.4.1"
   }
+<<<<<<< HEAD
 }
+=======
+}
+>>>>>>> 10f8c836d7f72b4b1d7981237c3620ffb3a35d01
