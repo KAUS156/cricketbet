@@ -1,0 +1,11 @@
+CRICKET 11 ANDROID CHECKLIST
+
+[ ] Firebase Phone provider enabled
+[ ] Web app credentials added to .env
+[ ] Android Firebase app registered as in.cricket11.app
+[ ] google-services.json copied to android/app/
+[ ] SHA-1 and SHA-256 added in Firebase
+[ ] npx cap sync android completed
+[ ] Test OTP on a physical Android device
+[ ] Test invalid code, resend and sign out
+[ ] Add Privacy Policy and Terms before public release
