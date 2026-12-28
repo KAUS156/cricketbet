@@ -1,11 +1,17 @@
 import "./style.css";
 import { auth, firebaseConfigured } from "./firebase.js";
+
 import {
   RecaptchaVerifier,
   signInWithPhoneNumber,
   onAuthStateChanged,
   signOut
 } from "firebase/auth";
+
+
+
+
+
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { Capacitor } from "@capacitor/core";
 import { isAdmin } from "./data.js";
