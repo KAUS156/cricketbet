@@ -5,7 +5,7 @@ import {
   requestWithdraw, getWithdrawals, addMoney, getTransactions
 } from "./store.js";
 
-const API_BASE = "http://localhost:3000"; // backend server URL
+const API_BASE = "https://dashboard.render.com/web/srv-dcp9tn59fdbs73b66udg"; // backend server URL
 
 const icon = (name) => {
   const paths = {
