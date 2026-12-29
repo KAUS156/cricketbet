@@ -1,7 +1,7 @@
 /**
  * Cricket11 Fantasy Store
- * - localStorage for demo (works offline)
- * - Ready to switch to Firestore later
+ * - localStorage based
+ * - No demo data — admin adds everything
  */
 
 const KEYS = {
@@ -248,7 +248,7 @@ export function joinContest({ userPhone, contestId, teamId, entryFee }) {
   if (!contest) return { ok: false, msg: "Contest not found" };
   if (contest.filled >= contest.spots) return { ok: false, msg: "Contest full" };
 
-  const paid = deductBalance(userPhone, entryFee);
+  const paid = deductBalance(userPhone, entryFee || contest.entryFee || 0);
   if (!paid.ok) return paid;
 
   const entries = load(KEYS.entries, []);
@@ -257,7 +257,7 @@ export function joinContest({ userPhone, contestId, teamId, entryFee }) {
     userPhone,
     contestId,
     teamId,
-    entryFee,
+    entryFee: entryFee || contest.entryFee || 0,
     joinedAt: Date.now()
   });
   save(KEYS.entries, entries);
@@ -265,7 +265,7 @@ export function joinContest({ userPhone, contestId, teamId, entryFee }) {
   contest.filled = (contest.filled || 0) + 1;
   saveContest(contest);
 
-  addTransaction(userPhone, "join", entryFee, `Joined ${contest.name}`);
+  addTransaction(userPhone, "join", entryFee || contest.entryFee || 0, `Joined ${contest.name}`);
   return { ok: true, contest, wallet: paid.wallet };
 }
 
@@ -360,75 +360,8 @@ export function getUserRank(contestId, userPhone) {
   return board.find((r) => r.userPhone === userPhone) || null;
 }
 
-// ---------- SEED ----------
+// ---------- SEED (disabled — no demo data) ----------
 export function seedIfEmpty() {
-  if (getMatches().length > 0) return;
-
-  const m1 = saveMatch({
-    series: "Sri Lanka tour of India 2026 • 1st T20I",
-    teamA: { code: "IND", name: "India", flag: "🇮🇳" },
-    teamB: { code: "SL", name: "Sri Lanka", flag: "🇱🇰" },
-    startTime: "07:00 PM",
-    startAt: Date.now() + 8 * 3600000,
-    status: "upcoming",
-    venue: "Niranjan Shah Stadium, Rajkot"
-  });
-
-  const indPlayers = [
-    { name: "Rohit Sharma", role: "BAT", credits: 10, team: "IND" },
-    { name: "Virat Kohli", role: "BAT", credits: 10, team: "IND" },
-    { name: "Suryakumar Yadav", role: "BAT", credits: 9.5, team: "IND" },
-    { name: "Shivam Dube", role: "AR", credits: 8.5, team: "IND" },
-    { name: "Hardik Pandya", role: "AR", credits: 9, team: "IND" },
-    { name: "Axar Patel", role: "AR", credits: 8.5, team: "IND" },
-    { name: "Rishabh Pant", role: "WK", credits: 9, team: "IND" },
-    { name: "Jasprit Bumrah", role: "BOWL", credits: 9, team: "IND" },
-    { name: "Arshdeep Singh", role: "BOWL", credits: 8.5, team: "IND" },
-    { name: "Kuldeep Yadav", role: "BOWL", credits: 8.5, team: "IND" },
-    { name: "Mohammed Siraj", role: "BOWL", credits: 8, team: "IND" },
-    { name: "Yashasvi Jaiswal", role: "BAT", credits: 9, team: "IND" },
-    { name: "Tilak Varma", role: "BAT", credits: 8.5, team: "IND" }
-  ];
-  const slPlayers = [
-    { name: "Kusal Mendis", role: "WK", credits: 9, team: "SL" },
-    { name: "Pathum Nissanka", role: "BAT", credits: 8.5, team: "SL" },
-    { name: "Kusal Perera", role: "BAT", credits: 8.5, team: "SL" },
-    { name: "Charith Asalanka", role: "BAT", credits: 8.5, team: "SL" },
-    { name: "Kamindu Mendis", role: "AR", credits: 8, team: "SL" },
-    { name: "Wanindu Hasaranga", role: "AR", credits: 9, team: "SL" },
-    { name: "Dasun Shanaka", role: "AR", credits: 8, team: "SL" },
-    { name: "Maheesh Theekshana", role: "BOWL", credits: 8.5, team: "SL" },
-    { name: "Matheesha Pathirana", role: "BOWL", credits: 8.5, team: "SL" },
-    { name: "Nuwan Thushara", role: "BOWL", credits: 8, team: "SL" },
-    { name: "Dushmantha Chameera", role: "BOWL", credits: 8, team: "SL" },
-    { name: "Bhanuka Rajapaksa", role: "BAT", credits: 8, team: "SL" }
-  ];
-  savePlayersBulk(m1.id, [...indPlayers, ...slPlayers].map((p) => ({ ...p, matchId: m1.id, points: 0, stats: {} })));
-
-  saveContest({
-    matchId: m1.id, name: "Mega Contest", entryFee: 49, spots: 10000,
-    filled: 2341, prizePool: 400000, firstPrize: 100000, type: "mega"
-  });
-  saveContest({
-    matchId: m1.id, name: "Head to Head", entryFee: 25, spots: 2,
-    filled: 1, prizePool: 45, firstPrize: 45, type: "h2h"
-  });
-  saveContest({
-    matchId: m1.id, name: "Small League", entryFee: 19, spots: 20,
-    filled: 12, prizePool: 320, firstPrize: 100, type: "small"
-  });
-
-  const m2 = saveMatch({
-    series: "Big Bash League 2026-27 • 9th Match",
-    teamA: { code: "SS", name: "Sydney Sixers", flag: "🇦🇺" },
-    teamB: { code: "MR", name: "Melbourne Renegades", flag: "🇦🇺" },
-    startTime: "01:45 PM",
-    startAt: Date.now() + 3 * 3600000,
-    status: "upcoming",
-    venue: "SCG, Sydney"
-  });
-  saveContest({
-    matchId: m2.id, name: "Mega Contest", entryFee: 29, spots: 5000,
-    filled: 890, prizePool: 120000, firstPrize: 25000, type: "mega"
-  });
+  // Demo data nahi chahiye. Admin panel se matches, players, contests add karo.
+  return;
 }

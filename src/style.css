@@ -1553,3 +1553,11 @@ footer span { margin: 0 6px; opacity: 0.5; }
   .pcard-grid { grid-template-columns: 1fr 1fr; }
   .match-series { font-size: 10px; }
 }
+.pcard-dnp {
+  opacity: 0.55;
+  border-color: #555;
+}
+.pcard-badge.dnp {
+  background: #555;
+  color: #fff;
+}

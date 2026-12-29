@@ -8,17 +8,13 @@ import {
   signOut
 } from "firebase/auth";
 
-
-
-
-
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { Capacitor } from "@capacitor/core";
 import { isAdmin } from "./data.js";
 import {
   renderUserHome, renderUserProfile, renderContests,
   renderTeamBuilder, renderMyMatches, renderLive, renderMyTeam,
-  renderWallet, renderWithdraw, renderAddMoney
+  renderWallet, renderWithdraw, renderAddMoney, renderEditTeam
 } from "./userHome.js";
 import { renderAdmin } from "./admin.js";
 
@@ -328,7 +324,23 @@ function goMyTeam(matchId, contestId) {
     matchId,
     contestId,
     user: currentUser,
-    onBack: goMyMatches
+    onBack: goMyMatches,
+    onEditTeam: goEditTeam
+  });
+}
+
+function goEditTeam(matchId, contestId) {
+  if (!currentUser) return showLogin();
+  app.innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.id = "app-root";
+  app.appendChild(wrap);
+  renderEditTeam(wrap, {
+    matchId,
+    contestId,
+    user: currentUser,
+    onBack: () => goMyTeam(matchId, contestId),
+    onSaved: () => goMyTeam(matchId, contestId)
   });
 }
 
