@@ -1,0 +1,26 @@
+{
+  "name": "cricket11-backend",
+  "version": "1.0.0",
+  "description": "Cricket 11 Fantasy — Razorpay + RazorpayX backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "@capacitor-firebase/authentication": "^7.5.0",
+    "@capacitor/core": "^7.6.11",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "firebase": "^11.10.0",
+    "razorpay": "^2.9.4"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "vite": "^8.4.6"
+  }
+}
