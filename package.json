@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^7.5.0",
