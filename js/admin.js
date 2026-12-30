@@ -2,7 +2,8 @@ import {
   getMatches, saveMatch, deleteMatch,
   getPlayers, savePlayersBulk, savePlayer, deletePlayer,
   getContests, saveContest, deleteContest,
-  updatePlayerStats, POINT_RULES, getWallet, updateWallet, addWinnings
+  updatePlayerStats, POINT_RULES, getWallet, updateWallet, addWinnings,
+  refundMatch, recalcMatchTeams
 } from "./store.js";
 
 const icon = (name) => {
@@ -24,20 +25,14 @@ const icon = (name) => {
 
 function loadAllUsers() {
   const wallets = JSON.parse(localStorage.getItem("c11_wallets") || "{}");
-  return Object.keys(wallets).map((phone) => ({
-    phone,
-    wallet: wallets[phone]
-  }));
+  return Object.keys(wallets).map((phone) => ({ phone, wallet: wallets[phone] }));
 }
-
 function loadAllWithdrawals() {
   return JSON.parse(localStorage.getItem("c11_withdrawals") || "[]");
 }
-
 function saveAllWithdrawals(list) {
   localStorage.setItem("c11_withdrawals", JSON.stringify(list));
 }
-
 function loadAllTransactions(phone) {
   const all = JSON.parse(localStorage.getItem("c11_transactions") || "[]");
   return phone ? all.filter((t) => t.userPhone === phone) : all;
@@ -47,7 +42,6 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
   const matches = getMatches();
   const liveCount = matches.filter((m) => m.status === "live").length;
   const upcoming = matches.filter((m) => m.status === "upcoming").length;
-
   let currentInnings = 1;
 
   container.innerHTML = `
@@ -138,11 +132,11 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
   const usersListEl = container.querySelector("#users-list-admin");
   const withdrawalsListEl = container.querySelector("#withdrawals-list-admin");
 
-  /* ========== USERS ========== */
+  /* ========== USERS — date-wise history ========== */
   function refreshUsers() {
     const users = loadAllUsers();
     if (!users.length) {
-      usersListEl.innerHTML = `<p class="empty-matches">No users yet. Users appear after login.</p>`;
+      usersListEl.innerHTML = `<p class="empty-matches">No users yet.</p>`;
       return;
     }
 
@@ -150,6 +144,16 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
       const tx = loadAllTransactions(u.phone);
       const wds = loadAllWithdrawals().filter((w) => w.userPhone === u.phone);
       const w = u.wallet;
+
+      const grouped = {};
+      tx.forEach((t) => {
+        const d = new Date(t.at);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(t);
+      });
+      const dates = Object.keys(grouped).sort().reverse();
+
       return `
         <div class="admin-match-row" style="flex-direction:column;align-items:stretch;gap:8px;padding:14px 0">
           <div style="display:flex;justify-content:space-between;align-items:center">
@@ -167,8 +171,22 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
             </div>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
               <input type="number" class="user-add-amt" data-phone="${u.phone}" placeholder="Amount" style="width:90px;padding:6px;border-radius:6px;border:1px solid #444;background:#0d0a18;color:#fff"/>
-              <button type="button" class="btn-add user-add-wallet" data-phone="${u.phone}">+ Add to Wallet</button>
+              <button type="button" class="btn-add user-add-wallet" data-phone="${u.phone}">+ Add</button>
               <button type="button" class="btn-add user-deduct-wallet" data-phone="${u.phone}" style="background:#7a1f1f">− Deduct</button>
+            </div>
+            <div style="margin-top:12px">
+              <b style="font-size:12px;color:#f5c518">Deposit / Withdraw History (Date-wise)</b>
+              ${dates.length ? dates.map((date) => `
+                <div style="margin-top:8px;background:#0d0a18;border-radius:8px;padding:8px">
+                  <b style="font-size:11px;color:#aaa">${date}</b>
+                  ${grouped[date].map((t) => `
+                    <div style="font-size:11px;color:#ccc;padding:4px 0;border-bottom:1px solid #2a2340;display:flex;justify-content:space-between">
+                      <span>${t.type}</span>
+                      <span style="color:${t.type === "join" || t.type === "withdraw" ? "#e53935" : "#4caf50"}">
+                        ${t.type === "join" || t.type === "withdraw" ? "-" : "+"}₹${t.amount}
+                      </span>
+                    </div>`).join("")}
+                </div>`).join("") : `<p style="font-size:11px;color:#666">No transactions</p>`}
             </div>
             <div style="margin-top:10px">
               <b style="font-size:12px;color:#aaa">Withdrawals (${wds.length})</b>
@@ -176,13 +194,6 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
                 <div style="font-size:11px;color:#ccc;padding:4px 0;border-bottom:1px solid #2a2340">
                   ₹${wd.amount} → ${wd.upiId} · <span style="color:${wd.status === "paid" ? "#4caf50" : "#f5c518"}">${wd.status}</span>
                 </div>`).join("") : `<p style="font-size:11px;color:#666">No withdrawals</p>`}
-            </div>
-            <div style="margin-top:10px">
-              <b style="font-size:12px;color:#aaa">Transactions (${tx.length})</b>
-              ${tx.slice(-5).reverse().map((t) => `
-                <div style="font-size:11px;color:#ccc;padding:4px 0;border-bottom:1px solid #2a2340">
-                  ${t.type} · ₹${t.amount} · ${t.note || ""}
-                </div>`).join("")}
             </div>
           </div>
         </div>`;
@@ -194,7 +205,6 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
         if (panel) panel.hidden = !panel.hidden;
       };
     });
-
     usersListEl.querySelectorAll(".user-add-wallet").forEach((btn) => {
       btn.onclick = () => {
         const phone = btn.dataset.phone;
@@ -207,7 +217,6 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
         refreshUsers();
       };
     });
-
     usersListEl.querySelectorAll(".user-deduct-wallet").forEach((btn) => {
       btn.onclick = () => {
         const phone = btn.dataset.phone;
@@ -251,7 +260,7 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
 
     withdrawalsListEl.querySelectorAll(".wd-approve").forEach((btn) => {
       btn.onclick = () => {
-        if (!confirm("Approve this withdrawal? (Payout already sent)")) return;
+        if (!confirm("Approve this withdrawal?")) return;
         const list = loadAllWithdrawals();
         const i = list.findIndex((w) => w.id === btn.dataset.id);
         if (i >= 0) {
@@ -265,7 +274,7 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
 
     withdrawalsListEl.querySelectorAll(".wd-reject").forEach((btn) => {
       btn.onclick = () => {
-        if (!confirm("Reject this withdrawal? Amount will be refunded to user's wallet.")) return;
+        if (!confirm("Reject this withdrawal? Amount refunded to user wallet.")) return;
         const list = loadAllWithdrawals();
         const i = list.findIndex((w) => w.id === btn.dataset.id);
         if (i >= 0) {
@@ -313,7 +322,7 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
 
     matchListEl.querySelectorAll(".am-del").forEach((btn) => {
       btn.onclick = () => {
-        if (confirm("Delete this match + its players & contests?")) {
+        if (confirm("Delete this match? Entry fees will be refunded to all users.")) {
           deleteMatch(btn.dataset.id);
           refreshAll();
         }
@@ -370,13 +379,9 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
   function openMatchForm(existing = null) {
     const overlay = document.createElement("div");
     overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto";
-
     const modal = document.createElement("div");
     modal.style.cssText = "background:#1a1530;border:1px solid #3a2f5c;border-radius:16px;padding:20px;width:100%;max-width:480px;max-height:90vh;overflow:auto";
-
-    const dtVal = existing?.startAt
-      ? new Date(existing.startAt).toISOString().slice(0, 16)
-      : "";
+    const dtVal = existing?.startAt ? new Date(existing.startAt).toISOString().slice(0, 16) : "";
 
     modal.innerHTML = `
       <h3 style="margin:0 0 16px;color:#f5c518">${existing ? "Edit Match" : "Add Match"}</h3>
@@ -392,7 +397,7 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
         <div><label style="display:block;font-size:12px;color:#aaa;margin-bottom:4px">Start time (display)</label><input id="mf-time" type="text" value="${existing?.startTime || "07:00 PM"}" style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#0d0a18;color:#fff"/></div>
-        <div><label style="display:block;font-size:12px;color:#aaa;margin-bottom:4px">Start date & time (actual)</label><input id="mf-startat" type="datetime-local" value="${dtVal}" style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#0d0a18;color:#fff"/></div>
+        <div><label style="display:block;font-size:12px;color:#aaa;margin-bottom:4px">Start date & time</label><input id="mf-startat" type="datetime-local" value="${dtVal}" style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#0d0a18;color:#fff"/></div>
       </div>
       <div style="margin-bottom:12px">
         <label style="display:block;font-size:12px;color:#aaa;margin-bottom:4px">Venue</label>
@@ -432,10 +437,8 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
     modal.querySelector("#mf-save").onclick = () => {
       const series = modal.querySelector("#mf-series").value.trim();
       if (!series) return alert("Series name required");
-
       const startAtVal = modal.querySelector("#mf-startat").value;
       const startAt = startAtVal ? new Date(startAtVal).getTime() : Date.now() + 24 * 3600000;
-
       saveMatch({
         id: existing?.id, series,
         teamA: { code: modal.querySelector("#mf-ta-code").value.trim() || "IND", name: modal.querySelector("#mf-ta-name").value.trim() || "India", flag: modal.querySelector("#mf-ta-flag").value.trim() || "🏏" },
@@ -471,30 +474,19 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
     refreshContests();
   }
 
-  /* ========== PLAYERS — NO LOCK ========== */
+  /* ========== PLAYERS — DREAM11 STYLE EASY ADD ========== */
   function renderPlayerEditor(matchId) {
     if (!matchId) { playerEditor.innerHTML = `<p class="admin-hint">Match select karo</p>`; return; }
     const players = getPlayers(matchId);
     const match = getMatches().find((m) => m.id === matchId);
     const teamCodes = [match?.teamA?.code, match?.teamB?.code].filter(Boolean);
-
     const playingCount = players.filter((p) => p.playing !== false).length;
-    const totalCount = players.length;
 
     playerEditor.innerHTML = `
       <div style="background:#1a1530;border:1px solid #3a2f5c;border-radius:10px;padding:12px;margin-bottom:10px">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div>
-            <b style="color:#f5c518">Playing XI Set Karo</b>
-            <p style="font-size:11px;color:#aaa;margin-top:4px">
-              Green dot = Playing XI · Red dot = Not playing
-            </p>
-          </div>
-          <div style="text-align:right">
-            <b style="font-size:20px;color:#4caf50">${playingCount}</b>
-            <small style="color:#aaa">/${totalCount}</small>
-            <p style="font-size:10px;color:#aaa">playing</p>
-          </div>
+          <div><b style="color:#f5c518">Playing XI</b><p style="font-size:11px;color:#aaa;margin-top:4px">Green = Playing · Red = Not playing</p></div>
+          <div style="text-align:right"><b style="font-size:20px;color:#4caf50">${playingCount}</b><small style="color:#aaa">/${players.length}</small></div>
         </div>
         <div style="display:flex;gap:8px;margin-top:10px">
           <button type="button" class="btn-add" id="btn-all-playing" style="flex:1;background:#1e7a3a">All Playing</button>
@@ -508,17 +500,16 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
           return `
           <div class="player-admin-row" data-id="${p.id}">
             <span style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">
-              <span class="play-dot" data-id="${p.id}" title="Click to toggle Playing XI"
-                style="width:14px;height:14px;border-radius:50%;background:${isPlaying ? "#4caf50" : "#e53935"};cursor:pointer;flex-shrink:0;border:2px solid ${isPlaying ? "#4caf50" : "#e53935"}"></span>
+              <span class="play-dot" data-id="${p.id}" style="width:14px;height:14px;border-radius:50%;background:${isPlaying ? "#4caf50" : "#e53935"};cursor:pointer;flex-shrink:0;border:2px solid ${isPlaying ? "#4caf50" : "#e53935"}"></span>
               <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.name}</b>
               <small style="color:#aaa;flex-shrink:0">${p.role} · <span style="color:#f5c518">${p.team}</span> · ${p.credits}cr</small>
             </span>
-            <button type="button" class="am-del p-del" data-id="${p.id}" title="Delete">${icon("trash")}</button>
+            <button type="button" class="am-del p-del" data-id="${p.id}">${icon("trash")}</button>
           </div>`;
         }).join("") || "<p>No players</p>"}
       </div>
-      <button class="btn-add" type="button" id="btn-add-player" style="margin-top:12px">${icon("plus")} Add Player</button>
-      <button class="btn-add" type="button" id="btn-seed-xi" style="margin-top:8px;background:#333">Quick seed sample XI</button>`;
+      <button class="btn-add" type="button" id="btn-add-player" style="margin-top:12px;width:100%;justify-content:center">${icon("plus")} Add Player</button>
+      <button class="btn-add" type="button" id="btn-seed-xi" style="margin-top:8px;background:#333;width:100%;justify-content:center">Quick seed sample XI</button>`;
 
     playerEditor.querySelectorAll(".play-dot").forEach((dot) => {
       dot.onclick = () => {
@@ -531,35 +522,68 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
         renderPlayerEditor(matchId);
       };
     });
-
     playerEditor.querySelector("#btn-all-playing")?.addEventListener("click", () => {
-      const all = getPlayers(matchId);
-      all.forEach((p) => { p.playing = true; savePlayer(p); });
+      getPlayers(matchId).forEach((p) => { p.playing = true; savePlayer(p); });
       renderPlayerEditor(matchId);
     });
-
     playerEditor.querySelector("#btn-none-playing")?.addEventListener("click", () => {
-      const all = getPlayers(matchId);
-      all.forEach((p) => { p.playing = false; savePlayer(p); });
+      getPlayers(matchId).forEach((p) => { p.playing = false; savePlayer(p); });
       renderPlayerEditor(matchId);
     });
-
     playerEditor.querySelectorAll(".p-del").forEach((btn) => {
       btn.onclick = () => {
         if (confirm("Delete player?")) { deletePlayer(btn.dataset.id); renderPlayerEditor(matchId); }
       };
     });
+
     playerEditor.querySelector("#btn-add-player")?.addEventListener("click", () => {
-      const name = prompt("Player name");
-      if (!name) return;
-      const role = prompt("Role: WK / BAT / AR / BOWL", "BAT") || "BAT";
-      const teamHint = teamCodes.map((c, i) => `${i + 1}. ${c}`).join("  ");
-      const teamIdx = parseInt(prompt(`Team code choose karo:\n${teamHint}`, "1"), 10) - 1;
-      const team = teamCodes[teamIdx] || teamCodes[0] || "IND";
-      const credits = parseFloat(prompt("Credits (max 10)", "8.5")) || 8.5;
-      savePlayer({ name, role, team, credits, matchId, points: 0, stats: {}, playing: true });
-      renderPlayerEditor(matchId);
+      const overlay = document.createElement("div");
+      overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+      const modal = document.createElement("div");
+      modal.style.cssText = "background:#1a1530;border:1px solid #3a2f5c;border-radius:16px;padding:20px;width:100%;max-width:400px";
+      modal.innerHTML = `
+        <h3 style="margin:0 0 16px;color:#f5c518">Add Player</h3>
+        <label style="display:block;font-size:12px;color:#aaa;margin-bottom:4px">Player Name</label>
+        <input id="ap-name" type="text" placeholder="e.g. Rohit Sharma" style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#0d0a18;color:#fff;margin-bottom:12px"/>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+          <div>
+            <label style="display:block;font-size:12px;color:#aaa;margin-bottom:4px">Role</label>
+            <select id="ap-role" style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#0d0a18;color:#fff">
+              <option value="BAT">BAT</option><option value="WK">WK</option><option value="AR">AR</option><option value="BOWL">BOWL</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;color:#aaa;margin-bottom:4px">Team</label>
+            <select id="ap-team" style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#0d0a18;color:#fff">
+              ${teamCodes.map((c) => `<option value="${c}">${c}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <label style="display:block;font-size:12px;color:#aaa;margin-bottom:4px">Credits (max 10)</label>
+        <input id="ap-credits" type="number" value="8.5" step="0.5" min="1" max="10" style="width:100%;padding:10px;border-radius:8px;border:1px solid #444;background:#0d0a18;color:#fff;margin-bottom:16px"/>
+        <div style="display:flex;gap:10px">
+          <button type="button" id="ap-save" style="flex:1;padding:12px;border-radius:8px;border:none;background:#f5c518;color:#000;font-weight:700;cursor:pointer">Add Player</button>
+          <button type="button" id="ap-cancel" style="padding:12px 16px;border-radius:8px;border:1px solid #555;background:transparent;color:#ccc;cursor:pointer">Cancel</button>
+        </div>`;
+      overlay.appendChild(modal);
+      document.body.appendChild(overlay);
+      modal.querySelector("#ap-cancel").onclick = () => overlay.remove();
+      overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+      modal.querySelector("#ap-save").onclick = () => {
+        const name = modal.querySelector("#ap-name").value.trim();
+        if (!name) return alert("Name required");
+        savePlayer({
+          name,
+          role: modal.querySelector("#ap-role").value,
+          team: modal.querySelector("#ap-team").value,
+          credits: parseFloat(modal.querySelector("#ap-credits").value) || 8.5,
+          matchId, points: 0, stats: {}, playing: true
+        });
+        overlay.remove();
+        renderPlayerEditor(matchId);
+      };
     });
+
     playerEditor.querySelector("#btn-seed-xi")?.addEventListener("click", () => {
       if (!confirm("Sample 22 players add karein?")) return;
       const sample = [
@@ -591,7 +615,7 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
     });
   }
 
-  /* ========== LIVE POINTS — NO LOCK ========== */
+  /* ========== LIVE POINTS — DREAM11 STYLE + RECALC ========== */
   function renderPointsEditor(matchId) {
     if (!matchId) { pointsEditor.innerHTML = `<p class="admin-hint">Match select karo</p>`; return; }
     const players = getPlayers(matchId);
@@ -612,20 +636,43 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
         <div class="score-card">
           <h4 class="score-title">🏏 Batting — ${battingTeam}</h4>
           <div class="score-table-wrap"><table class="score-table"><thead><tr><th>Player</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>Pts</th></tr></thead><tbody>
-            ${batsmen.map((p) => { const s = p.stats || {}; return `<tr data-id="${p.id}" class="bat-row"><td class="st-name">${p.name}<small>${p.role} · ${p.team}</small></td><td><input type="number" class="st-bat" data-id="${p.id}" data-k="runs" value="${s.runs || 0}" min="0" style="width:50px"/></td><td><input type="number" class="st-bat" data-id="${p.id}" data-k="ballsFaced" value="${s.ballsFaced || 0}" min="0" style="width:50px"/></td><td><input type="number" class="st-bat" data-id="${p.id}" data-k="fours" value="${s.fours || 0}" min="0" style="width:50px"/></td><td><input type="number" class="st-bat" data-id="${p.id}" data-k="sixes" value="${s.sixes || 0}" min="0" style="width:50px"/></td><td class="st-pts" data-id="${p.id}">${p.points || 0}</td></tr>`; }).join("") || `<tr><td colspan="6">No batsmen</td></tr>`}
+            ${batsmen.map((p) => { const s = p.stats || {}; return `
+              <tr data-id="${p.id}" class="bat-row">
+                <td class="st-name">${p.name}<small>${p.role} · ${p.team}</small></td>
+                <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="runs" data-d="-1">−</button><input type="number" class="st-bat" data-id="${p.id}" data-k="runs" value="${s.runs || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="runs" data-d="1">+</button></div></td>
+                <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="ballsFaced" data-d="-1">−</button><input type="number" class="st-bat" data-id="${p.id}" data-k="ballsFaced" value="${s.ballsFaced || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="ballsFaced" data-d="1">+</button></div></td>
+                <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="fours" data-d="-1">−</button><input type="number" class="st-bat" data-id="${p.id}" data-k="fours" value="${s.fours || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="fours" data-d="1">+</button></div></td>
+                <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="sixes" data-d="-1">−</button><input type="number" class="st-bat" data-id="${p.id}" data-k="sixes" value="${s.sixes || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="sixes" data-d="1">+</button></div></td>
+                <td class="st-pts" data-id="${p.id}">${p.points || 0}</td>
+              </tr>`; }).join("") || `<tr><td colspan="6">No batsmen</td></tr>`}
           </tbody></table></div>
         </div>
         <div class="score-card">
           <h4 class="score-title">🎯 Bowling — ${bowlingTeam}</h4>
           <div class="score-table-wrap"><table class="score-table"><thead><tr><th>Player</th><th>O</th><th>R</th><th>W</th><th>M</th><th>Pts</th></tr></thead><tbody>
-            ${bowlers.map((p) => { const s = p.stats || {}; return `<tr data-id="${p.id}" class="bowl-row"><td class="st-name">${p.name}<small>${p.role} · ${p.team}</small></td><td><input type="number" class="st-bowl" data-id="${p.id}" data-k="overs" value="${s.overs || 0}" min="0" step="0.1" style="width:50px"/></td><td><input type="number" class="st-bowl" data-id="${p.id}" data-k="runsConceded" value="${s.runsConceded || 0}" min="0" style="width:50px"/></td><td><input type="number" class="st-bowl" data-id="${p.id}" data-k="wickets" value="${s.wickets || 0}" min="0" style="width:50px"/></td><td><input type="number" class="st-bowl" data-id="${p.id}" data-k="maidens" value="${s.maidens || 0}" min="0" style="width:50px"/></td><td class="st-pts" data-id="${p.id}">${p.points || 0}</td></tr>`; }).join("") || `<tr><td colspan="6">No bowlers</td></tr>`}
+            ${bowlers.map((p) => { const s = p.stats || {}; return `
+              <tr data-id="${p.id}" class="bowl-row">
+                <td class="st-name">${p.name}<small>${p.role} · ${p.team}</small></td>
+                <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="overs" data-d="-0.1">−</button><input type="number" class="st-bowl" data-id="${p.id}" data-k="overs" value="${s.overs || 0}" min="0" step="0.1"/><button class="qty-btn" data-id="${p.id}" data-k="overs" data-d="0.1">+</button></div></td>
+                <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="runsConceded" data-d="-1">−</button><input type="number" class="st-bowl" data-id="${p.id}" data-k="runsConceded" value="${s.runsConceded || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="runsConceded" data-d="1">+</button></div></td>
+                <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="wickets" data-d="-1">−</button><input type="number" class="st-bowl" data-id="${p.id}" data-k="wickets" value="${s.wickets || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="wickets" data-d="1">+</button></div></td>
+                <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="maidens" data-d="-1">−</button><input type="number" class="st-bowl" data-id="${p.id}" data-k="maidens" value="${s.maidens || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="maidens" data-d="1">+</button></div></td>
+                <td class="st-pts" data-id="${p.id}">${p.points || 0}</td>
+              </tr>`; }).join("") || `<tr><td colspan="6">No bowlers</td></tr>`}
           </tbody></table></div>
         </div>
       </div>
       <div class="score-card" style="margin-top:14px">
-        <h4 class="score-title">🧤 Fielding (optional)</h4>
+        <h4 class="score-title">🧤 Fielding</h4>
         <div class="score-table-wrap"><table class="score-table"><thead><tr><th>Player</th><th>Catch</th><th>Stumping</th><th>Run Out</th><th>Pts</th></tr></thead><tbody>
-          ${players.filter((p) => p.playing !== false).map((p) => { const s = p.stats || {}; return `<tr data-id="${p.id}" class="field-row"><td class="st-name">${p.name}<small>${p.role} · ${p.team}</small></td><td><input type="number" class="st-field" data-id="${p.id}" data-k="catches" value="${s.catches || 0}" min="0" style="width:50px"/></td><td><input type="number" class="st-field" data-id="${p.id}" data-k="stumpings" value="${s.stumpings || 0}" min="0" style="width:50px"/></td><td><input type="number" class="st-field" data-id="${p.id}" data-k="runouts" value="${s.runouts || 0}" min="0" style="width:50px"/></td><td class="st-pts" data-id="${p.id}">${p.points || 0}</td></tr>`; }).join("")}
+          ${players.filter((p) => p.playing !== false).map((p) => { const s = p.stats || {}; return `
+            <tr data-id="${p.id}" class="field-row">
+              <td class="st-name">${p.name}<small>${p.role} · ${p.team}</small></td>
+              <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="catches" data-d="-1">−</button><input type="number" class="st-field" data-id="${p.id}" data-k="catches" value="${s.catches || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="catches" data-d="1">+</button></div></td>
+              <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="stumpings" data-d="-1">−</button><input type="number" class="st-field" data-id="${p.id}" data-k="stumpings" value="${s.stumpings || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="stumpings" data-d="1">+</button></div></td>
+              <td><div class="qty"><button class="qty-btn" data-id="${p.id}" data-k="runouts" data-d="-1">−</button><input type="number" class="st-field" data-id="${p.id}" data-k="runouts" value="${s.runouts || 0}" min="0"/><button class="qty-btn" data-id="${p.id}" data-k="runouts" data-d="1">+</button></div></td>
+              <td class="st-pts" data-id="${p.id}">${p.points || 0}</td>
+            </tr>`; }).join("")}
         </tbody></table></div>
       </div>
       <div style="display:flex;gap:10px;margin-top:14px"><button type="button" class="btn-add" id="btn-save-all-points" style="flex:1">💾 Save All Points</button></div>
@@ -653,35 +700,46 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
       return +pts.toFixed(1);
     }
 
+    // ✅ Team points recalculate karta hai
+    function updateField(id, key, val) {
+      const all = getPlayers();
+      const i = all.findIndex((x) => x.id === id);
+      if (i < 0) return;
+      all[i].stats = { ...(all[i].stats || {}), [key]: val };
+      all[i].points = calcPreview(id);
+      savePlayer(all[i]);
+      recalcMatchTeams(matchId);
+      const cell = pointsEditor.querySelector(`.st-pts[data-id="${id}"]`);
+      if (cell) cell.textContent = all[i].points;
+    }
+
     pointsEditor.querySelectorAll(".st-bat, .st-bowl, .st-field").forEach((inp) => {
       inp.addEventListener("input", () => {
-        const id = inp.dataset.id;
-        const key = inp.dataset.k;
-        const val = +inp.value || 0;
-        const all = getPlayers();
-        const i = all.findIndex((x) => x.id === id);
-        if (i < 0) return;
-        all[i].stats = { ...(all[i].stats || {}), [key]: val };
-        all[i].points = calcPreview(id);
-        savePlayer(all[i]);
-        const cell = pointsEditor.querySelector(`.st-pts[data-id="${id}"]`);
-        if (cell) cell.textContent = all[i].points;
+        updateField(inp.dataset.id, inp.dataset.k, +inp.value || 0);
       });
+    });
+
+    pointsEditor.querySelectorAll(".qty-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.id;
+        const key = btn.dataset.k;
+        const d = parseFloat(btn.dataset.d) || 0;
+        const inp = pointsEditor.querySelector(`input[data-id="${id}"][data-k="${key}"]`);
+        if (!inp) return;
+        let val = (+inp.value || 0) + d;
+        if (val < 0) val = 0;
+        if (key === "overs") val = +val.toFixed(1);
+        else val = Math.round(val);
+        inp.value = val;
+        updateField(id, key, val);
+      };
     });
 
     pointsEditor.querySelector("#btn-save-all-points").onclick = () => {
       pointsEditor.querySelectorAll(".st-bat, .st-bowl, .st-field").forEach((inp) => {
-        const id = inp.dataset.id;
-        const key = inp.dataset.k;
-        const val = +inp.value || 0;
-        const all = getPlayers();
-        const i = all.findIndex((x) => x.id === id);
-        if (i >= 0) {
-          all[i].stats = { ...(all[i].stats || {}), [key]: val };
-          all[i].points = calcPreview(id);
-          savePlayer(all[i]);
-        }
+        updateField(inp.dataset.id, inp.dataset.k, +inp.value || 0);
       });
+      recalcMatchTeams(matchId);
       alert("✅ Sab players ke points save ho gaye!");
       renderPointsEditor(matchId);
     };
@@ -726,7 +784,6 @@ export function renderAdmin(container, { user, onBack, onLogout }) {
   container.querySelector("#btn-add-contest")?.addEventListener("click", () => openContestForm());
   playerSelect?.addEventListener("change", () => renderPlayerEditor(playerSelect.value));
   pointsSelect?.addEventListener("change", () => renderPointsEditor(pointsSelect.value));
-
   container.querySelector("#admin-back")?.addEventListener("click", () => onBack?.());
   container.querySelector("#admin-logout")?.addEventListener("click", () => onLogout?.());
 

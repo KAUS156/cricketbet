@@ -52,6 +52,7 @@ export function saveMatch(match) {
 }
 
 export function deleteMatch(id) {
+  refundMatch(id);
   save(KEYS.matches, getMatches().filter((m) => m.id !== id));
   save(KEYS.players, getPlayers().filter((p) => p.matchId !== id));
   save(KEYS.contests, getContests().filter((c) => c.matchId !== id));
@@ -174,6 +175,21 @@ export function addTransaction(phone, type, amount, note = "") {
   save(KEYS.transactions, all);
 }
 
+export function getTransactionsByDate(phone) {
+  const all = getTransactions(phone);
+  const grouped = {};
+  all.forEach((t) => {
+    const d = new Date(t.at);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(t);
+  });
+  return Object.keys(grouped).sort().reverse().map((date) => ({
+    date,
+    items: grouped[date].sort((a, b) => b.at - a.at)
+  }));
+}
+
 // ---------- WITHDRAW ----------
 export function requestWithdraw(phone, amount, upiId) {
   const w = getWallet(phone);
@@ -269,6 +285,32 @@ export function joinContest({ userPhone, contestId, teamId, entryFee }) {
   return { ok: true, contest, wallet: paid.wallet };
 }
 
+// ✅ MATCH CANCEL — REFUND
+export function refundMatch(matchId) {
+  const contests = getContests(matchId);
+  const contestIds = contests.map((c) => c.id);
+  const entries = load(KEYS.entries, []).filter((e) => contestIds.includes(e.contestId));
+
+  let refunded = 0;
+  entries.forEach((e) => {
+    const w = getWallet(e.userPhone);
+    w.balance = +(w.balance + (e.entryFee || 0)).toFixed(2);
+    updateWallet(e.userPhone, w);
+    addTransaction(e.userPhone, "refund", e.entryFee || 0, "Match cancelled — entry fee refunded");
+    refunded += e.entryFee || 0;
+  });
+
+  contests.forEach((c) => {
+    c.filled = 0;
+    saveContest(c);
+  });
+
+  const remaining = load(KEYS.entries, []).filter((e) => !contestIds.includes(e.contestId));
+  save(KEYS.entries, remaining);
+
+  return { ok: true, refunded, count: entries.length };
+}
+
 // ---------- POINTS ----------
 export const POINT_RULES = {
   run: 1,
@@ -316,7 +358,8 @@ function calcPlayerPoints(p) {
   return +pts.toFixed(1);
 }
 
-function recalcMatchTeams(matchId) {
+// ✅ EXPORTED — admin.js se call hota hai
+export function recalcMatchTeams(matchId) {
   const players = getPlayers(matchId);
   const pMap = Object.fromEntries(players.map((p) => [p.id, p]));
   const teams = load(KEYS.teams, []);
@@ -360,8 +403,7 @@ export function getUserRank(contestId, userPhone) {
   return board.find((r) => r.userPhone === userPhone) || null;
 }
 
-// ---------- SEED (disabled — no demo data) ----------
+// ---------- SEED (disabled) ----------
 export function seedIfEmpty() {
-  // Demo data nahi chahiye. Admin panel se matches, players, contests add karo.
   return;
 }

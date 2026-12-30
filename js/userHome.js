@@ -2,7 +2,8 @@ import { sports, promoCards, matches as staticMatches } from "./data.js";
 import {
   seedIfEmpty, getMatches, getContests, getPlayers, getWallet,
   joinContest, saveTeam, getTeams, getLeaderboard,
-  requestWithdraw, getWithdrawals, addMoney, getTransactions
+  requestWithdraw, getWithdrawals, addMoney, getTransactions,
+  recalcMatchTeams
 } from "./store.js";
 
 const API_BASE = "http://localhost:3000";
@@ -191,8 +192,11 @@ export function renderLive(container, { user, onBack, onOpenMatch }) {
   });
 }
 
-/** MY TEAM — Dream11 style player cards + Edit Team button */
+/** MY TEAM — Dream11 style + live points recalculated */
 export function renderMyTeam(container, { matchId, contestId, user, onBack, onEditTeam }) {
+  // ✅ Latest points recalculate
+  recalcMatchTeams(matchId);
+
   const match = findMatch(matchId);
   const contest = findContest(contestId, matchId);
   const phone = user?.phoneNumber || "";
@@ -225,7 +229,6 @@ export function renderMyTeam(container, { matchId, contestId, user, onBack, onEd
   else if (rank === 2) winning = Math.round((contest?.prizePool || 0) * 0.2);
   else if (rank === 3) winning = Math.round((contest?.prizePool || 0) * 0.1);
 
-  // ✅ Match start hone se pehle edit allowed
   const now = Date.now();
   const startAt = match?.startAt || 0;
   const isLocked = startAt > 0 && now >= startAt;
@@ -341,7 +344,7 @@ export function renderMyTeam(container, { matchId, contestId, user, onBack, onEd
   });
 }
 
-/** EDIT TEAM — match start hone se pehle team update */
+/** EDIT TEAM */
 export function renderEditTeam(container, { matchId, contestId, user, onBack, onSaved }) {
   const match = findMatch(matchId);
   const contest = findContest(contestId, matchId);

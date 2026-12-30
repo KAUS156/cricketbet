@@ -1561,3 +1561,35 @@ footer span { margin: 0 6px; opacity: 0.5; }
   background: #555;
   color: #fff;
 }
+.qty {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.qty-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid #555;
+  background: #1a1530;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.qty-btn:active {
+  background: #3a2f5c;
+}
+.qty input {
+  width: 36px;
+  padding: 3px;
+  border-radius: 4px;
+  border: 1px solid #444;
+  background: #0d0a18;
+  color: #fff;
+  font-size: 11px;
+  text-align: center;
+}
